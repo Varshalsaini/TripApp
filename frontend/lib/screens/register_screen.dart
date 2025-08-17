@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../services/auth_service.dart';
+import '../services/api_service.dart';
 
 class RegisterScreen extends StatefulWidget {
   final bool isLoading;
@@ -204,30 +205,83 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (_formKey.currentState!.validate()) {
       final authService = Provider.of<AuthService>(context, listen: false);
 
-      final success = await authService.register(
-        name: _nameController.text.trim(),
-        email: _emailController.text.trim(),
-        password: _passwordController.text,
-      );
+      final email = _emailController.text.trim();
+      try {
+        // Send OTP to the email
+        await ApiService.sendOtp(email: email);
 
-      if (success && mounted) {
-        // Navigation will be handled automatically by the main app
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Registration successful! Welcome to the app!'),
-            backgroundColor: Colors.green,
-          ),
+        // Ask user to enter OTP
+        final otp = await _askForOtp();
+        if (otp == null) {
+          // User cancelled OTP entry
+          return;
+        }
+
+        // Verify OTP
+        await ApiService.verifyOtp(email: email, otp: otp);
+
+        // Proceed with registration after successful OTP verification
+        final success = await authService.register(
+          name: _nameController.text.trim(),
+          email: email,
+          password: _passwordController.text,
         );
-      } else if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text(
-              authService.error ?? 'Registration failed. Please try again.',
+
+        if (success && mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Registration successful! Welcome to the app!'),
+              backgroundColor: Colors.green,
             ),
-            backgroundColor: Colors.red,
-          ),
-        );
+          );
+        } else if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(
+                authService.error ?? 'Registration failed. Please try again.',
+              ),
+              backgroundColor: Colors.red,
+            ),
+          );
+        }
+      } catch (e) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(e.toString()), backgroundColor: Colors.red),
+          );
+        }
       }
     }
+  }
+
+  // Prompt user to enter OTP. Returns OTP string or null if cancelled.
+  Future<String?> _askForOtp() async {
+    final _otpController = TextEditingController();
+    return showDialog<String>(
+      context: context,
+      barrierDismissible: false,
+      builder:
+          (context) => AlertDialog(
+            title: const Text('Enter OTP'),
+            content: TextField(
+              controller: _otpController,
+              keyboardType: TextInputType.number,
+              decoration: const InputDecoration(hintText: '6-digit code'),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(null),
+                child: const Text('Cancel'),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  final otp = _otpController.text.trim();
+                  Navigator.of(context).pop(otp);
+                },
+                child: const Text('Verify'),
+              ),
+            ],
+          ),
+    );
   }
 }

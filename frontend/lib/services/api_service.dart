@@ -3,9 +3,13 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
-  // static const String baseUrl = 'http://10.0.2.2:5000/api'; // For Android emulator
-  static const String baseUrl = 'http://localhost:5000/api'; // For web/desktop
-  // static const String baseUrl = 'http://127.0.0.1:5000/api'; // For iOS simulator
+  // The backend base URL is configurable at build/runtime using --dart-define.
+  // Example: flutter run --dart-define=API_BASE_URL=http://10.0.2.2:5000/api
+  // Default: http://localhost:5000/api (for local web/desktop)
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://localhost:5000/api',
+  );
 
   // Get stored token
   static Future<String?> getToken() async {
@@ -46,6 +50,49 @@ class ApiService {
         return data;
       } else {
         throw Exception(data['message'] ?? 'Registration failed');
+      }
+    } catch (e) {
+      throw Exception('Network error: $e');
+    }
+  }
+
+  // Send OTP to email (expects backend route POST /users/send-otp)
+  static Future<void> sendOtp({required String email}) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/users/send-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email}),
+      );
+
+      final data = json.decode(response.body);
+      if (response.statusCode == 200) {
+        return;
+      } else {
+        throw Exception(data['message'] ?? 'Failed to send OTP');
+      }
+    } catch (e) {
+      throw Exception('Network error: $e');
+    }
+  }
+
+  // Verify OTP (expects backend route POST /users/verify-otp)
+  static Future<void> verifyOtp({
+    required String email,
+    required String otp,
+  }) async {
+    try {
+      final response = await http.post(
+        Uri.parse('$baseUrl/users/verify-otp'),
+        headers: {'Content-Type': 'application/json'},
+        body: json.encode({'email': email, 'otp': otp}),
+      );
+
+      final data = json.decode(response.body);
+      if (response.statusCode == 200) {
+        return;
+      } else {
+        throw Exception(data['message'] ?? 'OTP verification failed');
       }
     } catch (e) {
       throw Exception('Network error: $e');

@@ -6,6 +6,8 @@ const { protect } = require('../middleware/authMiddleware');
 // User routes
 router.post('/users/register', userController.registerUser);
 router.post('/users/login', userController.loginUser);
+router.post('/users/send-otp', userController.sendOtp);
+router.post('/users/verify-otp', userController.verifyOtp);
 router.get('/users/profile', protect, userController.getUserProfile);
 router.put('/users/profile', protect, userController.updateUserProfile);
 
